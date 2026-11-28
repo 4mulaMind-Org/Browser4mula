@@ -1,4 +1,5 @@
 from playwright.sync_api import Browser, Page
+from urllib.parse import urlencode
 
 
 class BrowserTools:
@@ -40,7 +41,7 @@ class BrowserTools:
         if self.page is None:
             self.page = self.browser.new_page()
 
-        url = f"https://www.google.com/search?q={query}"
+        url = f"https://www.google.com/search?{urlencode({'q': query})}"
 
         self.page.goto(
             url,

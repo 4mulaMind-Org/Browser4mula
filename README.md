@@ -1,23 +1,21 @@
 # Browser4mula
 
-An experimental browser automation agent designed to interact with web pages using natural-language instructions.
-
-Browser4mula combines browser automation with an LLM-based agent architecture to perform browser actions such as navigation, searching, clicking, typing, and reading page content.
+Browser4mula is the local browser-agent component of the 4mulaMind ecosystem. It uses a locally
+hosted Ollama model for browser tool selection, the custom 4mulaMind-LLM service for supported
+database intents, and the 4mulaQuery API for read-only database access.
 
 ## Overview
 
-The project explores how an AI agent can control a browser through a set of controlled tools.
+The agent runs locally and connects the browser, custom NLP service, and database API without
+calling a hosted Gemini API from its primary entry point.
 
 ```text
-User Instruction
-      ↓
-LLM Agent
-      ↓
-Tool Selection
-      ↓
-Browser Automation
-      ↓
-Web Page
+Browser4mula (local agent)
+      ├── Ollama (local browser-task planning)
+      ├── Playwright (local browser)
+      └── read-only database tool
+             ├── 4mulaMind-LLM (/translate)
+             └── 4mulaQuery (/api/agent/search, /api/agent/all)
 ```
 
 ## Features
@@ -30,7 +28,8 @@ Web Page
 * Keyboard actions
 * Page content extraction
 * CAPTCHA detection
-* LLM-based tool selection
+* Local Ollama tool selection (no Gemini API required by the primary agent)
+* Read-only natural-language lookup through 4mulaMind-LLM and 4mulaQuery
 
 ## Browser Tools
 
@@ -44,6 +43,7 @@ type_text
 press_key
 get_page_content
 detect_captcha
+query_4mulaquery
 ```
 
 ## Example
@@ -67,7 +67,7 @@ Read page content
 
 * Python
 * Playwright
-* Google Gemini API
+* Ollama (local model runtime)
 * Chromium
 * Python virtual environment
 
@@ -77,16 +77,12 @@ Read page content
 Browser4mula/
 │
 ├── agent/
-│   ├── .venv/
 │   ├── agent.py
+│   ├── local_brain.py
+│   ├── agent_gemini_legacy.py
 │   └── tools/
 │       └── browser_tools.py
-│
-├── backend/
-│
-├── frontend/
-│
-├── .env
+├── requirements.txt
 └── README.md
 ```
 
@@ -104,39 +100,42 @@ Activate it:
 source .venv/bin/activate
 ```
 
-Install dependencies:
+Install Python dependencies and Chromium:
 
 ```bash
-pip install playwright
-```
-
-Install Chromium:
-
-```bash
+pip install -r requirements.txt
 playwright install chromium
 ```
 
-Install the Google GenAI SDK:
+Install Ollama separately, start its local server, and fetch the default planning model:
 
 ```bash
-pip install google-genai
+ollama pull llama3
 ```
 
-Configure the Gemini API key:
+The default connections are `http://127.0.0.1:11434` for Ollama,
+`http://127.0.0.1:5001` for 4mulaMind-LLM, and `http://127.0.0.1:8080` for 4mulaQuery. Override
+them with `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `NLP_SERVER_URL`, and `FOURMULAQUERY_API_URL`.
+Set a strong (at least 32-character) `FOURMULAQUERY_API_TOKEN` locally and configure the same
+secret on 4mulaQuery as `FOURMULAQUERY_AGENT_API_TOKEN`. For remote 4mulaMind-LLM access, set
+`NLP_SERVER_API_TOKEN` locally and on the LLM service. Remote 4mulaQuery access requires HTTPS.
+Keep tokens out of source control.
 
 ```text
-GEMINI_API_KEY=your_api_key
+python -m agent.agent
 ```
 
-## Basic Test
+The built-in database tool is read-only. It uses dedicated `/api/agent` endpoints that require a
+32-character bearer token on every request.
+The general browser planner uses a locally hosted Ollama model; the custom-trained 4mulaMind model
+currently handles database intent translation, not general browser planning. `agent_gemini_legacy.py`,
+`agent_v1.py`, and `gemini_test.py` are older experiments and still require the optional Google GenAI
+SDK and a Gemini key.
 
-A basic browser launch test verifies that Playwright can start Chromium successfully.
+Run local validation tests with:
 
-Expected output:
-
-```text
-Browser4mula: Browser launched successfully!
-Page title: Google
+```bash
+python -m unittest agent.test_local_brain
 ```
 
 ## Safety
